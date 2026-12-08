@@ -102,19 +102,60 @@ def fitted_model(estimator: object, training: pd.DataFrame):
     return pipeline.fit(matrix(training), training[TARGET])
 
 
-def top_capacity(scores, fraction: float = CAPACITY) -> np.ndarray:
+def ranking_order(scores) -> np.ndarray:
     scores = np.asarray(scores, dtype=float)
     if scores.ndim != 1 or not len(scores) or not np.isfinite(scores).all():
         raise ValueError('Provide a nonempty finite vector of scores.')
+    # Use seeded tie-breaking in both policies for a like-for-like comparison.
+    tie_order = np.random.default_rng(73).permutation(len(scores))
+    return tie_order[np.argsort(-scores[tie_order], kind='stable')]
+
+
+def top_capacity(scores, fraction: float = CAPACITY) -> np.ndarray:
+    order = ranking_order(scores)
     if not 0 < fraction <= 1:
         raise ValueError('Capacity must be within (0, 1].')
-    k = max(1, math.floor(len(scores) * fraction))
-    # A seeded shuffle resolves identical scores independently of source row order.
-    tie_order = np.random.default_rng(73).permutation(len(scores))
-    ordered = tie_order[np.argsort(-scores[tie_order], kind='stable')]
-    result = np.zeros(len(scores), dtype=bool)
-    result[ordered[:k]] = True
+    k = max(1, math.floor(len(order) * fraction))
+    result = np.zeros(len(order), dtype=bool)
+    result[order[:k]] = True
     return result
+
+
+def proportional_review(scores, returning, budget: int) -> np.ndarray:
+    """Allocate slots by session mix, then rank inside each visitor group."""
+    order = ranking_order(scores)
+    returning = np.asarray(returning, dtype=bool)
+    if returning.shape != order.shape or not 0 <= budget <= len(order):
+        raise ValueError('Groups must align with scores and budget must fit the batch.')
+    # Round to nearest slot (half up); assign the rest to non-returning sessions.
+    n = len(order)
+    returning_count = int(returning.sum())
+    returning_slots = (2 * budget * returning_count + n) // (2 * n)
+    other_slots = budget - returning_slots
+    result = np.zeros(n, dtype=bool)
+    result[order[returning[order]][:returning_slots]] = True
+    result[order[~returning[order]][:other_slots]] = True
+    return result
+
+
+def compare_review_policies(frame, scores, global_review):
+    returning = frame['VisitorType'].eq('Returning_Visitor').to_numpy()
+    labels = frame[TARGET].to_numpy(dtype=bool)
+    proportional = proportional_review(scores, returning, int(global_review.sum()))
+    rows = []
+    for name, selected in [('global_rank', global_review), ('proportional_review', proportional)]:
+        for cohort, mask in [('all', np.ones(len(frame), dtype=bool)),
+                             ('returning', returning), ('other', ~returning)]:
+            reviewed = int((selected & mask).sum())
+            buyers = int((labels & mask).sum())
+            matched = int((labels & selected & mask).sum())
+            rows.append({
+                'policy': name, 'cohort': cohort, 'sessions': int(mask.sum()),
+                'buyers': buyers, 'reviewed': reviewed, 'buyers_reviewed': matched,
+                'precision': matched / reviewed if reviewed else None,
+                'buyer_recall': matched / buyers if buyers else None,
+            })
+    return pd.DataFrame(rows)
 
 
 def report_metrics(y, scores, selected) -> dict:
@@ -188,6 +229,9 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / 'metrics.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     cohort_audit(test, selected).to_csv(args.out / 'cohort_audit.csv', index=False, float_format='%.6f')
+    compare_review_policies(test, scores, selected).to_csv(
+        args.out / 'review_policy.csv', index=False, float_format='%.6f',
+    )
     print(f'{winner}: Nov/Dec AP {holdout["average_precision"]:.4f} '
           f'vs no-signal AP {baseline["average_precision"]:.4f}; '
           f'{holdout["selected"]} selected, {holdout["buyers_selected"]} buyers '

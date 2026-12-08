@@ -1,0 +1,7 @@
+policy,cohort,sessions,buyers,reviewed,buyers_reviewed,precision,buyer_recall
+global_rank,all,4725,976,472,137,0.290254,0.140369
+global_rank,returning,3887,757,49,10,0.204082,0.013210
+global_rank,other,838,219,423,127,0.300236,0.579909
+proportional_review,all,4725,976,472,118,0.250000,0.120902
+proportional_review,returning,3887,757,388,86,0.221649,0.113606
+proportional_review,other,838,219,84,32,0.380952,0.146119
