@@ -1,0 +1,55 @@
+{
+  "dataset_doi": "10.24432/C5F88Q",
+  "input_sha256": "b3055ee355f59134d851d32641183cb4a8b45def7124d2f50442a042f358e0d9",
+  "feature_allowlist": [
+    "OperatingSystems",
+    "Browser",
+    "Region",
+    "TrafficType",
+    "VisitorType",
+    "Weekend"
+  ],
+  "capacity_fraction": 0.1,
+  "train_months": [
+    "Feb",
+    "Mar",
+    "May",
+    "June",
+    "Jul",
+    "Aug",
+    "Sep"
+  ],
+  "train_rows": 7056,
+  "validation_months": [
+    "Oct"
+  ],
+  "validation_rows": 549,
+  "test_months": [
+    "Nov",
+    "Dec"
+  ],
+  "validation_average_precision": {
+    "Logistic regression (C=0.1)": 0.2416246654200988,
+    "Logistic regression (C=1)": 0.2465163118064264,
+    "Random forest (depth=6)": 0.23160469208421636,
+    "Random forest (depth=10)": 0.2333826684570024
+  },
+  "selected_model": "Logistic regression (C=1)",
+  "holdout": {
+    "sessions": 4725,
+    "buyers": 976,
+    "base_rate": 0.20656084656084656,
+    "average_precision": 0.2659598252091955,
+    "roc_auc": 0.5995742307238214,
+    "selected": 472,
+    "buyers_selected": 137,
+    "precision_at_capacity": 0.2902542372881356,
+    "recall_at_capacity": 0.1403688524590164,
+    "precision_lift_vs_base_rate": 1.4051754827729925
+  },
+  "constant_baseline": {
+    "average_precision": 0.20656084656084656,
+    "expected_random_buyers_at_capacity": 97.49671957671957
+  },
+  "score_ties_touching_capacity_boundary": 12
+}
